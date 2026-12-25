@@ -486,6 +486,11 @@ class Commentator {
       // Local reminders (for example the idle prompt) do not need Poe.
       text = body.localText.trim();
       this.abort = null;
+    } else if (config?.static) {
+      // GitHub Pages has no Node/Poe proxy. Vex still talks in character
+      // using the curated local stock lines and Piper speaks them in-browser.
+      text = fallbackFor(job);
+      this.abort = null;
     } else {
       try {
         const payload = { ...body };
@@ -546,6 +551,7 @@ function setVoiceNote(message) {
 
 function defaultVoiceNote() {
   if (!piperReady) return piperError ? `Piper unavailable: ${piperError}` : 'Piper unavailable — Vex will speak in text only.';
+  if (config?.static) return 'Shared page: typed chat uses Vex’s local stock lines; Piper speaks in your browser.';
   if (!ptt?.available) return 'Voice input is offline — type below instead. Vex still speaks through local Piper.';
   if (!config?.hasPoeKey) return 'Poe key missing — Vex is using local stock lines. Add a key to .env.';
   return DEFAULT_VOICE_NOTE;
@@ -1530,14 +1536,27 @@ function wireEvents() {
   document.addEventListener('keydown', noteUserActivity);
 }
 
+async function loadRuntimeConfig() {
+  const localApp = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  if (localApp) {
+    try {
+      const response = await fetch(new URL('./api/config', import.meta.url), { cache: 'no-store' });
+      if (response.ok) return response.json();
+    } catch { /* fall through to the static build config */ }
+  }
+  const response = await fetch(new URL('./static-config.json', import.meta.url), { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Could not read the shared configuration (${response.status}).`);
+  const shared = await response.json();
+  shared.static = true;
+  return shared;
+}
+
 async function boot() {
   updateSoundUi();
   buildPalette();
   wireEvents();
   try {
-    const response = await fetch('/api/config', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Could not read the local configuration (${response.status}).`);
-    config = await response.json();
+    config = await loadRuntimeConfig();
     populateVoiceSelect();
     setVoiceNote(DEFAULT_VOICE_NOTE);
 
@@ -1576,9 +1595,9 @@ async function boot() {
     els.bootText.textContent = 'Casting Vex…';
     try {
       // Versioned URL bypasses an older cached actor build after the preset swap.
-      const { createVexAvatar } = await import('/avatar/runtime/vex-avatar.js?v=lab-scientist-1');
+      const { createVexAvatar } = await import(new URL('./avatar/runtime/vex-avatar.js?v=lab-scientist-1', import.meta.url).href);
       avatar = await createVexAvatar({
-        assetsUrl: new URL('/avatar/assets/', location.href).href,
+        assetsUrl: new URL('./avatar/assets/', import.meta.url).href,
         onProgress: (label, fraction) => {
           els.bootText.textContent = fraction === undefined
             ? (label || 'Casting Vex…')

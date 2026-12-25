@@ -25,7 +25,7 @@ export class PiperEngine {
         throw new Error('Piper phonemizer script did not load.');
       }
       this.phonemizerPromise = globalThis.createPiperPhonemize({
-        locateFile: (path) => `/phonemize/${path}`,
+        locateFile: (path) => new URL(`./phonemize/${path}`, import.meta.url).href,
         print: (data) => this.phonemeLines.push(String(data)),
         printErr: (line) => console.warn('[piper]', line),
       }).then((module) => {
@@ -53,7 +53,7 @@ export class PiperEngine {
     const load = (async () => {
       const ort = globalThis.ort;
       if (!ort) throw new Error('ONNX Runtime did not load.');
-      const base = `/voice/${modelId}.onnx`;
+      const base = new URL(`./voice/${modelId}.onnx`, import.meta.url).href;
       const metaResponse = await fetch(`${base}.json`, { cache: 'no-store' });
       if (!metaResponse.ok) throw new Error(`The Piper voice config could not be loaded (${metaResponse.status}).`);
       const meta = await metaResponse.json();
@@ -79,7 +79,7 @@ export class PiperEngine {
         offset += part.byteLength;
       }
 
-      ort.env.wasm.wasmPaths = '/vendor/piper/118/';
+      ort.env.wasm.wasmPaths = new URL('./vendor/piper/118/', import.meta.url).href;
       // Single-threaded WASM is the reliable configuration in Chrome here; the
       // voice still sounds natural while each sentence is built in milliseconds.
       ort.env.wasm.numThreads = 1;
