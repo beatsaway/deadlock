@@ -1,0 +1,12 @@
+.env
+.venv/
+.cache/
+node_modules/
+*.log
+__pycache__/
+pip-build-tracker-*/
+pip-ephem-wheel-cache-*/
+pip-install-*/
+pip-metadata-*/
+pip-unpack-*/
+torchinductor_*/

@@ -1,0 +1,15 @@
+{
+  "name": "deadlock-mastermind",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DEADLOCK — a five-peg Mastermind board game in Three.js with a trash-talking Poe rival and local Piper voices.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs --open",
+    "serve": "node server.mjs",
+    "test": "node tests/core.test.mjs && node tests/prompt.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

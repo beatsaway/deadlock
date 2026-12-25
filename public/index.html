@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a0d">
+  <meta name="description" content="DEADLOCK — a five-peg Mastermind game in a Three.js scene, with a trash-talking AI rival and local Piper voices.">
+  <title>DEADLOCK · Mastermind with teeth</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<div id="app" class="app" data-boot="loading" data-phase="boot" data-mode="" data-shot="play">
+
+    <main class="layout">
+      <section class="hud panel" aria-label="Turn controls">
+        <div class="hud-heading">
+          <span class="eyebrow" id="roleEyebrow"></span>
+          <span class="round-chip" id="roundChip"></span>
+        </div>
+        <h1 id="roleTitle"></h1>
+        <div class="status-line" id="gameStatus" aria-live="polite"></div>
+
+        <div class="control-zone">
+          <div class="control-panel" id="scorePanel" hidden>
+            <div class="score-steppers">
+              <div class="stepper">
+                <div class="stepper-head"><span class="peg-icon peg-black"></span><span>Exact</span></div>
+                <div class="stepper-controls">
+                  <button type="button" id="blackMinus" aria-label="One fewer exact peg" disabled>−</button>
+                  <span class="stepper-count" id="blackCount" aria-live="polite">0</span>
+                  <button type="button" id="blackPlus" aria-label="One more exact peg">+</button>
+                </div>
+              </div>
+              <div class="stepper">
+                <div class="stepper-head"><span class="peg-icon peg-white"></span><span>Wrong spot</span></div>
+                <div class="stepper-controls">
+                  <button type="button" id="whiteMinus" aria-label="One fewer wrong-spot peg" disabled>−</button>
+                  <span class="stepper-count" id="whiteCount" aria-live="polite">0</span>
+                  <button type="button" id="whitePlus" aria-label="One more wrong-spot peg">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="score-row">
+              <span class="score-error" id="scoreError" aria-live="polite"></span>
+              <button class="button button--primary" id="submitScore" type="button" disabled>Lock score</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="stage" id="stage" aria-label="Three.js Mastermind board">
+        <canvas id="scene" tabindex="0" aria-label="3D Mastermind board. Select a pin on the active row, then choose a colour from the palette above."></canvas>
+        <div class="stage-shade" aria-hidden="true"></div>
+
+        <div class="palette-dock" id="paletteDock" hidden>
+          <div class="palette" id="palette" role="group" aria-label="Pin colours"></div>
+        </div>
+        <button class="button button--primary board-confirm" id="submitGuess" type="button" disabled hidden>Confirm</button>
+
+        <div class="scene-loading" id="bootOverlay">
+          <span class="loader" aria-hidden="true"></span>
+          <p id="bootText">Setting the board…</p>
+        </div>
+
+        <div class="result-overlay" id="resultOverlay" hidden>
+          <span class="eyebrow sr-only" id="resultKicker">Case closed</span>
+          <h2 id="resultTitle">You cracked it.</h2>
+          <p id="resultText"></p>
+          <div class="result-actions">
+            <button class="button button--primary" id="rematchButton" type="button">Rematch</button>
+            <button class="button button--ghost" id="switchRoleButton" type="button">Switch sides</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="vex-panel panel" id="vexPanel" aria-label="Talk with Vex">
+        <div class="vex-head">
+          <div class="vex-avatar" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M32 5 55 18v25L32 58 9 43V18L32 5Z" fill="#ffc15c" fill-opacity=".09" stroke="#ffc15c" stroke-opacity=".5" stroke-width="1.4"/>
+              <path d="M15 32c5.2-8.2 11.2-12 17-12s11.8 3.8 17 12c-5.2 8.2-11.2 12-17 12s-11.8-3.8-17-12Z" fill="#090d11" stroke="#ffc15c" stroke-width="1.5"/>
+              <circle cx="32" cy="32" r="6.2" fill="#ffc15c"/>
+              <rect x="30" y="26" width="4" height="12" rx="2" fill="#090d11"/>
+            </svg>
+          </div>
+          <div class="vex-who">
+            <h2>VEX <i class="vex-dot" id="vexDot"></i></h2>
+            <span class="sr-only" id="vexStateText">Unplugged</span>
+          </div>
+          <span class="vex-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+
+        <div class="vex-quote" id="vexQuote">
+          <span class="quote-mark" aria-hidden="true">“</span>
+          <p id="banterText" aria-live="polite"></p>
+        </div>
+
+        <div class="player-echo" id="playerEcho" hidden>
+          <p id="playerEchoText"></p>
+        </div>
+
+        <div class="talk-zone" id="talkZone" hidden>
+          <div class="talk-row">
+            <button class="talk-button" id="talkButton" type="button" disabled aria-describedby="voiceNote">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="7" y="2.5" width="6" height="10.5" rx="3" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M7.2 17.5h5.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span id="talkLabel" class="sr-only">Start listening</span>
+            </button>
+            <button class="type-toggle" id="typeToggle" type="button" aria-label="Type instead" title="Type instead" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="6" width="18" height="12" rx="3" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M7 10h1M10 10h1M13 10h1M16 10h1M8 14.5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <p class="ptt-preview" id="pttPreview" aria-live="polite"></p>
+          <form class="say-form" id="sayForm" autocomplete="off" hidden>
+            <label class="sr-only" for="sayInput">Type a message to Vex</label>
+            <input id="sayInput" name="say" type="text" maxlength="500" placeholder="Type it…" disabled>
+            <button class="send-button" id="saySend" type="submit" aria-label="Send message" disabled>↑</button>
+          </form>
+          <p class="voice-note" id="voiceNote"></p>
+        </div>
+      </aside>
+    </main>
+
+    <div class="modal-backdrop intro-backdrop" id="roleModal" role="dialog" aria-modal="true" aria-labelledby="roleModalTitle" hidden>
+      <div class="intro">
+        <button class="modal-close role-help" id="roleHelpButton" type="button" aria-label="How to play" title="How to play" hidden>?</button>
+        <span class="eyebrow">How to play</span>
+        <h2 id="roleModalTitle">Make five.<br>Crack her code.</h2>
+        <p class="intro-lead">A five-pin code, ten rows, and one very smug opponent.</p>
+        <ol class="intro-steps">
+          <li><span class="intro-step-num">1</span><span><strong>Select a pin</strong>, then choose its colour from the header palette. Click the same colour again to fill the next empty pin.</span></li>
+          <li><span class="intro-step-num">2</span><span><strong>Read the pegs.</strong> Black = right colour, right place. White = right colour, wrong place. Hover a peg for its meaning.</span></li>
+          <li><span class="intro-step-num">3</span><span><strong>Press the mic</strong> to talk to Vex. Click it again when you finish.</span></li>
+        </ol>
+        <div class="intro-choices">
+          <button class="intro-choice" id="chooseBreaker" type="button">
+            <span class="intro-choice-kicker">You guess</span>
+            <span class="intro-choice-title">Crack her code</span>
+            <span class="intro-choice-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="intro-choice" id="chooseMaker" type="button">
+            <span class="intro-choice-kicker">She guesses</span>
+            <span class="intro-choice-title">Hide your code</span>
+            <span class="intro-choice-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+      <div class="help-modal">
+        <button class="modal-close" id="closeHelp" type="button" aria-label="Close rules">×</button>
+        <span class="eyebrow">Rules</span>
+        <h2 id="helpTitle">Mastermind, with a mouth.</h2>
+        <div class="help-columns">
+          <section>
+            <h3>On the board</h3>
+            <p>Every row has <strong>five pins</strong>. There are <strong>eight colours</strong> to choose from, repeats are allowed, and you get <strong>ten rows</strong>.</p>
+            <p>Drag the board to orbit it; scroll or pinch to move closer.</p>
+            <p>After each guess, the five small pegs at the right tell you how close you are:</p>
+            <ul class="help-pegs">
+              <li><span class="peg-icon peg-black"></span><span><strong>Black score peg</strong> = a pin is the right colour and already in the right slot.</span></li>
+              <li><span class="peg-icon peg-white"></span><span><strong>White score peg</strong> = a pin is in your guess but in the wrong slot.</span></li>
+            </ul>
+            <p><strong>Duplicates, cleanly:</strong> first set aside every exact (black) match. Then pair only the leftover pins one-to-one by colour for white pegs. A pin already counted black can never earn white, and extra copies never count twice. The coloured pins never move between rows, so the score order does not identify which white pin is which.</p>
+          </section>
+          <section>
+            <h3>The two seats</h3>
+            <p><strong>Codebreaker:</strong> Vex makes the secret. Select a pin on the active row, then choose one of the eight colour pins in the header palette — or drag a colour pin straight onto a hole. Click the selected colour again to fill the next empty pin. Only one pin and one colour can be selected at a time. Right-click a filled pin to clear it. When all five pins are in, tap <em>Confirm</em> on the row.</p>
+            <p><strong>Codemaker:</strong> select each pin of the active row and give it a colour from the header palette (or drag it onto the hole) to choose your own secret, then tap <em>Confirm</em> on the row. Vex deduces and guesses. Enter the exact and wrong-spot pegs for her guess with the − / + steppers, then lock the score.</p>
+            <p>In both seats, Vex gets ten rows. Crack her code or outlast her guesses to win.</p>
+          </section>
+          <section>
+            <h3>Talk to the machine</h3>
+            <p><strong>Press the mic</strong> to start listening, then press it again to send. While it listens, your microphone is read by local Phonon; Vex answers through Piper in this browser.</p>
+            <p>Prefer typing? Tap the keyboard icon beside the mic. Table talk is banter: she will take your hint requests as a joke, never a leak. The mind is Poe; voice audio never leaves this computer.</p>
+          </section>
+        </div>
+        <div class="help-footer">
+          <label class="voice-picker help-voice" for="voiceSelect" hidden>
+            <span class="voice-picker-label">Vex's voice</span>
+            <select id="voiceSelect" aria-label="Piper voice for Vex" disabled>
+              <option>Loading…</option>
+            </select>
+          </label>
+          <button class="button button--primary" id="helpDone" type="button">Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/phonemize/piper_phonemize.js"></script>
+  <div class="pin-ghost" id="pinGhost" hidden aria-hidden="true"><span class="swatch"></span></div>
+  <div class="feedback-tip" id="feedbackTip" role="tooltip" hidden></div>
+  <script src="/vendor/piper/ort.min.js"></script>
+  <script type="module" src="/game.js"></script>
+  <script>
+    // If the ES module (or its Three.js r188 CDN import) never arrives, make
+    // the waiting overlay explain what to check instead of hanging silently.
+    window.setTimeout(function () {
+      var app = document.getElementById('app');
+      if (!app || app.dataset.boot !== 'loading') return;
+      var text = document.getElementById('bootText');
+      var overlay = document.getElementById('bootOverlay');
+      if (text) text.textContent = 'Still waiting for Three.js r188 from cdn.jsdelivr.net. Check your internet connection, then reload. Piper also loads on first boot.';
+      if (overlay) overlay.classList.add('is-error');
+    }, 20000);
+  </script>
+</body>
+</html>
